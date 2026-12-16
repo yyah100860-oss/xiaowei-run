@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>小微跑店跟进表</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f4f6f8;color:#1c2530;padding-bottom:110px}
+header{position:sticky;top:0;background:#1677ff;color:#fff;padding:14px 16px;z-index:10}
+header h1{font-size:19px;margin-bottom:8px}
+.stats{display:flex;gap:8px;flex-wrap:wrap;font-size:13px}
+.stat{background:rgba(255,255,255,.18);border-radius:8px;padding:5px 9px}
+.stat b{font-size:16px}
+.filters{display:flex;gap:8px;padding:12px 16px 4px;flex-wrap:wrap}
+.filters button{border:1px solid #cfd8e3;background:#fff;border-radius:999px;padding:7px 14px;font-size:14px}
+.filters button.on{background:#1677ff;color:#fff;border-color:#1677ff}
+.group{padding:10px 16px 2px;font-size:15px;font-weight:700;color:#40506a}
+.card{background:#fff;margin:10px 16px;border-radius:14px;padding:14px;box-shadow:0 1px 4px rgba(20,40,70,.08)}
+.card.hot{border:2px solid #ff8a00}
+.top{display:flex;align-items:flex-start;gap:8px}
+.num{background:#1677ff;color:#fff;border-radius:50%;width:26px;height:26px;min-width:26px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700}
+.name{font-size:17px;font-weight:700;line-height:1.35}
+.badge{background:#ff8a00;color:#fff;font-size:12px;border-radius:6px;padding:2px 7px;margin-left:6px;vertical-align:2px}
+.addr{color:#66758a;font-size:13px;margin:7px 0 3px;line-height:1.5}
+.tel{color:#1677ff;font-size:14px;text-decoration:none;display:inline-block;margin:2px 0 8px}
+.btns{display:flex;gap:8px;margin-top:6px}
+.btns button{flex:1;border:none;border-radius:10px;padding:13px 0;font-size:16px;font-weight:700;background:#eef1f5;color:#5b6a7d}
+.btns button.win.on{background:#22b573;color:#fff}
+.btns button.mid.on{background:#ffb020;color:#fff}
+.btns button.lose.on{background:#8a97a8;color:#fff}
+.more{margin-top:10px;display:none}
+.more.open{display:block}
+.more input,.more textarea{width:100%;border:1px solid #d7dee8;border-radius:9px;padding:10px;font-size:15px;margin-top:7px;font-family:inherit}
+.toggler{margin-top:10px;color:#1677ff;font-size:14px;background:none;border:none;padding:4px 0}
+.saved{color:#22b573;font-size:13px;margin-top:6px;display:none}
+footer{position:fixed;bottom:0;left:0;right:0;background:#fff;padding:12px 16px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -2px 10px rgba(20,40,70,.1);display:flex;gap:10px}
+footer button{flex:1;border:none;border-radius:12px;padding:15px 0;font-size:16px;font-weight:700}
+#reportBtn{background:#1677ff;color:#fff}
+#addBtn{background:#eef1f5;color:#33455e}
+.modal{position:fixed;inset:0;background:rgba(10,20,35,.55);display:none;align-items:flex-end;z-index:50}
+.modal.open{display:flex}
+.sheet{background:#fff;width:100%;max-height:86vh;border-radius:18px 18px 0 0;padding:18px;overflow:auto}
+.sheet h2{font-size:17px;margin-bottom:10px}
+.sheet textarea{width:100%;height:220px;border:1px solid #d7dee8;border-radius:10px;padding:10px;font-size:14px;line-height:1.6}
+.sheet input{width:100%;border:1px solid #d7dee8;border-radius:9px;padding:11px;font-size:15px;margin-top:8px}
+.sheet.row{display:flex;gap:10px;margin-top:14px}
+.sheet.row button{flex:1;border:none;border-radius:11px;padding:14px 0;font-size:16px;font-weight:700}
+.primary{background:#1677ff;color:#fff}
+.ghost{background:#eef1f5;color:#33455e}
+.toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:#1c2530;color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;display:none;z-index:99}
+</style>
+</head>
+<body>
+<header>
+<h1>小微跑店跟进表</h1>
+<div class="stats">
+<span class="stat">已录入 <b id="sTotal">0</b></span>
+<span class="stat">成交 <b id="sWin">0</b></span>
+<span class="stat">考虑中 <b id="sMid">0</b></span>
+<span class="stat">没成交 <b id="sLose">0</b></span>
+<span class="stat">还没点 <b id="sNone">0</b></span>
+</div>
+</header>
+<div class="filters">
+<button data-f="all" class="on">全部</button>
+<button data-f="none">还没点</button>
+<button data-f="win">成交</button>
+<button data-f="mid">考虑中</button>
+<button data-f="lose">没成交</button>
+</div>
+<div id="list"></div>
+<footer>
+<button id="addBtn">＋ 新增商家</button>
+<button id="reportBtn">生成汇报</button>
+</footer>
+<div class="modal" id="reportModal">
+<div class="sheet">
+<h2>跑店汇报（复制发微信）</h2>
+<textarea id="reportText" readonly></textarea>
+<div class="row"><button class="ghost" onclick="closeModal('reportModal')">关闭</button><button class="primary" id="copyBtn">一键复制</button></div>
+</div>
+</div>
+<div class="modal" id="addModal">
+<div class="sheet">
+<h2>新增商家</h2>
+<input id="newName" placeholder="店名（必填）">
+<input id="newTel" placeholder="联系方式">
+<input id="newAddr" placeholder="位置">
+<div class="row"><button class="ghost" onclick="closeModal('addModal')">取消</button><button class="primary" id="saveNew">保存</button></div>
+</div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+var SEED=[
+{g:"上午 10:00-11:30 · 西湖东路凤竹苑",items:[
+{n:"牛久哥盖饭（高安安居店）",t:"15387957634",a:"高安市瑞州街办西湖东路131号凤竹苑1幢三单元店面"},
+{n:"天天原汤羊肉粉（高安总店）",t:"15879505848",a:"高安市瑞州街办西湖东路凤竹苑1号楼"},
+{n:"正宗贵州水城羊肉粉",t:"",a:"高安市瑞州街办西湖东路131号凤竹苑5幢"},
+{n:"馄饨哥哥",t:"17801498571",a:"高安市瑞州街道西湖东路131号"}]},
+{g:"下午 14:00-16:30 · 安居路主线",items:[
+{n:"食味炒麻辣",t:"",a:"高安市瑞州街道安居路23号"},
+{n:"糖叙糖水铺（高安安居路店）",t:"17379584769",a:"高安市高家巷新村安居路348号"},
+{n:"屿你麻辣烫手作糖水",t:"13436779445",a:"高安市瑞州街道凤凰二村（安居路350号）"},
+{n:"曾胖胖宜春炒麻辣炸串",t:"13755892250、15970535371",a:"高安市瑞州街道安居路381号",hot:1},
+{n:"轩轩甜烤串（安居店）",t:"",a:"高安市瑞州街道安居路384号"},
+{n:"左记金牌隆江猪脚饭",t:"",a:"高安市安居路397号"},
+{n:"佳悦渼茶·MATEA",t:"17264845200",a:"高安市瑞州街道安居路401、403号"},
+{n:"驴牌粉铺（安居店）",t:"19179591988",a:"高安市安居路422号附近"},
+{n:"鼎诚粥铺",t:"13617959149、19165081528",a:"高安市瑞州街道安居路471号"},
+{n:"刘多多鲜汤馄饨",t:"14701149242",a:"高安市瑞州街道安居路471号"},
+{n:"益佰分港式烧腊快餐",t:"13707052361、13707052360",a:"高安市安居路569号"}]},
+{g:"傍晚 16:30-17:30 · 前门路",items:[
+{n:"福甜记创意融合餐厅",t:"15279556875",a:"高安市前门路与安居路交叉口南100米",hot:1},
+{n:"衢州鸭头（安居店）",t:"15070555910",a:"高安市前门路与安居路交叉口南100米"},
+{n:"渝拌川重庆凉拌菜（高安店）",t:"18779565592、18679557888",a:"高安市瑞州街道前门路473-481号连锦花园"}]},
+{g:"后备 · 有空再去",items:[
+{n:"中原大刀（高安安居路店）",t:"15727637762",a:"高安市瑞州街道安居路382号"},
+{n:"膳当家黄焖鸡米饭（高安店）",t:"15879888531",a:"高安市瑞州街道安居路以西尚品公寓商109号"},
+{n:"肥哥螺蛳粉（高安店）",t:"19979406708、15679545682",a:"高安市瑞安路232号"},
+{n:"柳州螺蛳粉（高安总店）",t:"17607056003",a:"高安市瑞安路239号"},
+{n:"曹氏鸭脖（安居店）",t:"",a:"高安市瑞州街道前门路407-409号连锦花园1楼"},
+{n:"兰州牛肉面（安居店）",t:"",a:"高安市高安瑞州街道凤凰二村新村25栋185号"},
+{n:"熊猫包点（凤凰商城店）",t:"15780267385",a:"高安市瑞安路220号"},
+{n:"京爱善北京烤鸭（高安店）",t:"18797957077",a:"高安市前门路58号"},
+{n:"花小小新疆炒米粉（高安店）",t:"15901638136",a:"高安市瑞州东路瑞都华府二栋一层5号商铺"},
+{n:"贵州特产绵绵糕",t:"14701181359",a:"高安市前门路与瑞安路交叉口东北方向14米处"},
+{n:"螺满天下·柳州螺蛳粉",t:"14701191835",a:"高安市瑞州街道高安大道毛巾厂综合楼店面9号"},
+{n:"小罐汤",t:"13401196559",a:"高安市瑞安路73号"},
+{n:"曹氏鸭脖（高安旗舰店）",t:"18879557489、18974968949",a:"高安市瑞安路凤竹苑6栋"},
+{n:"玲姐烧饼",t:"15070595035",a:"高安市瑞安路235号东边（凤凰二村新村）"},
+{n:"芝心实德披萨意面（安居路店）",t:"19168466625",a:"高安市安居路342号"},
+{n:"芙蓉橙都牛肉冒菜麻辣烫",t:"13979563458",a:"高安市高安大道以南现代城1幢101号"},
+{n:"麦小屯蜂蜜小面包（安居店）",t:"14701029325",a:"高安市安居路395号"},
+{n:"双囍林猪脚饭（安居店）",t:"18401418570",a:"高安市安居路与凤仪路交叉口西4米"}]}
+];
+var KEY="xiaowei-run-v1";
+var state={};
+try{state=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){state={}}
+if(!state.shops){
+state.shops=[];var idx=0;
+SEED.forEach(function(gr){gr.items.forEach(function(it){idx++;state.shops.push({id:"s"+idx,num:idx,g:gr.g,n:it.n,t:it.t,a:it.a,hot:it.hot||0,st:"",quote:"",next:""})})});
+save();
+}
+var filter="all";
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;")}
+function stats(){
+var w=0,m=0,l=0;
+state.shops.forEach(function(s){if(s.st==="win")w++;else if(s.st==="mid")m++;else if(s.st==="lose")l++});
+document.getElementById("sTotal").textContent=state.shops.length;
+document.getElementById("sWin").textContent=w;
+document.getElementById("sMid").textContent=m;
+document.getElementById("sLose").textContent=l;
+document.getElementById("sNone").textContent=state.shops.length-w-m-l;
+}
+function render(){
+var html="";var lastG="";
+state.shops.forEach(function(s){
+if(filter==="none"&&s.st)return;
+if(filter!=="all"&&filter!=="none"&&s.st!==filter)return;
+if(s.g!==lastG){html+='<div class="group">'+esc(s.g)+'</div>';lastG=s.g}
+var tel=s.t?'<a class="tel" href="tel:'+esc(s.t.split("、")[0])+'">📞 '+esc(s.t)+'</a>':'<div class="addr">电话：暂无</div>';
+html+='<div class="card'+(s.hot?" hot":"")+'" id="card-'+s.id+'">'
++'<div class="top"><div class="num">'+s.num+'</div><div class="name">'+esc(s.n)+(s.hot?'<span class="badge">★ 重点打</span>':"")+'</div></div>'
++'<div class="addr">📍 '+esc(s.a)+'</div>'+tel
++'<div class="btns">'
++'<button class="win'+(s.st==="win"?" on":"")+'" onclick="setSt(\''+s.id+'\',\'win\')">成交</button>'
++'<button class="mid'+(s.st==="mid"?" on":"")+'" onclick="setSt(\''+s.id+'\',\'mid\')">考虑中</button>'
++'<button class="lose'+(s.st==="lose"?" on":"")+'" onclick="setSt(\''+s.id+'\',\'lose\')">没成交</button>'
++'</div>'
++'<button class="toggler" onclick="toggleMore(\''+s.id+'\')">记老板原话 / 下次跟进 ▾</button>'
++'<div class="more" id="more-'+s.id+'">'
++'<textarea rows="2" placeholder="老板原话（一句就行）" onchange="setField(\''+s.id+'\',\'quote\',this.value)">'+esc(s.quote)+'</textarea>'
++'<input placeholder="下次跟进时间（如：明天下午）" value="'+esc(s.next)+'" onchange="setField(\''+s.id+'\',\'next\',this.value)">'
++'<div class="saved" id="saved-'+s.id+'">已保存 ✓</div>'
++'</div></div>';
+});
+document.getElementById("list").innerHTML=html||'<div class="group">没有符合的商家</div>';
+stats();
+}
+function find(id){for(var i=0;i<state.shops.length;i++)if(state.shops[i].id===id)return state.shops[i];return null}
+function setSt(id,st){var s=find(id);if(!s)return;s.st=(s.st===st?"":st);save();render()}
+function setField(id,f,v){var s=find(id);if(!s)return;s[f]=v;save();var el=document.getElementById("saved-"+id);if(el){el.style.display="block";setTimeout(function(){el.style.display="none"},1500)}}
+function toggleMore(id){document.getElementById("more-"+id).classList.toggle("open")}
+document.querySelectorAll(".filters button").forEach(function(b){b.onclick=function(){filter=b.getAttribute("data-f");document.querySelectorAll(".filters button").forEach(function(x){x.classList.remove("on")});b.classList.add("on");render()}});
+function closeModal(id){document.getElementById(id).classList.remove("open")}
+function toast(msg){var t=document.getElementById("toast");t.textContent=msg;t.style.display="block";setTimeout(function(){t.style.display="none"},2000)}
+document.getElementById("reportBtn").onclick=function(){
+var label={win:"成交",mid:"考虑中",lose:"没成交"};
+var d=new Date();var ds=d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();
+var lines=[""];var w=0,m=0,l=0;
+state.shops.forEach(function(s){if(!s.st)return;if(s.st==="win")w++;else if(s.st==="mid")m++;else l++;
+var line=s.num+". "+s.n+"｜"+label[s.st];
+if(s.quote)line+="｜老板原话："+s.quote;
+if(s.next)line+="｜下次跟进："+s.next;
+lines.push(line)});
+if(lines.length===1)lines.push("（还没点任何一家状态）");
+lines.push("汇总：成交"+w+" / 考虑中"+m+" / 没成交"+l);
+document.getElementById("reportText").value=lines.join("\n");
+document.getElementById("reportModal").classList.add("open");
+};
+document.getElementById("copyBtn").onclick=function(){
+var ta=document.getElementById("reportText");ta.select();ta.setSelectionRange(0,99999);
+var done=function(){toast("已复制，去微信粘贴吧")};
+if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(ta.value).then(done,function(){document.execCommand("copy");done()})}
+else{document.execCommand("copy");done()}
+};
+document.getElementById("addBtn").onclick=function(){document.getElementById("addModal").classList.add("open")};
+document.getElementById("saveNew").onclick=function(){
+var n=document.getElementById("newName").value.trim();if(!n){toast("先填店名");return}
+var num=state.shops.length+1;
+state.shops.push({id:"s"+Date.now(),num:num,g:"后备 · 有空再去",n:n,t:document.getElementById("newTel").value.trim(),a:document.getElementById("newAddr").value.trim(),hot:0,st:"",quote:"",next:""});
+save();closeModal("addModal");render();toast("已新增："+n);
+};
+render();
+</script>
+</body>
+</html>
