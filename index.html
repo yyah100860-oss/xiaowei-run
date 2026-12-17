@@ -101,7 +101,18 @@ summary { font-size: 15px; font-weight: 700; cursor: pointer;}
 
 <div class="hint">说明：记录存在各自手机里，两台手机不自动同步。收工点下面「生成汇报」，复制发微信汇总。</div>
 
-<div id="reportBar"><button class="bigbtn" id="reportBtn">📋 生成汇报（复制发微信）</button></div>
+<div id="reportBar">
+  <button class="bigbtn" id="imgBtn">🖼 生成汇报图</button>
+  <button class="bigbtn" id="reportBtn" style="background:#e8edf1;color:#43505e;font-size:15px;padding:11px;margin-top:8px;">复制文字汇报</button>
+</div>
+<div id="imgOverlay" style="display:none;position:fixed;inset:0;background:rgba(20,26,34,.88);z-index:20;overflow:auto;padding:16px 12px 30px;">
+  <div style="color:#fff;text-align:center;font-size:15px;margin-bottom:12px;">长按图片保存，再发微信</div>
+  <img id="reportImg" style="width:100%;border-radius:12px;display:block;" alt="跑店汇报图">
+  <div style="display:flex;gap:10px;margin-top:14px;">
+    <button id="saveImgBtn" style="flex:1;border:none;border-radius:12px;padding:14px;font-size:16px;font-weight:700;background:#f59e0b;color:#fff;">保存图片</button>
+    <button id="closeImgBtn" style="flex:1;border:none;border-radius:12px;padding:14px;font-size:16px;font-weight:700;background:#e8edf1;color:#43505e;">关闭</button>
+  </div>
+</div>
 <div id="toast"></div>
 
 <script>
@@ -126,11 +137,26 @@ var selCat = '正餐炒菜';
 var selSt = '有意向';
 
 function load(){
+var stored=null;
 try {
 var raw = localStorage.getItem(KEY);
-if (raw) { var arr = JSON.parse(raw); if (Array.isArray(arr)) return arr;}
+if (raw) { var arr = JSON.parse(raw); if (Array.isArray(arr)) stored=arr; }
 } catch(e){}
-return SEED.slice();
+if (!stored) return SEED.slice();
+SEED.forEach(function(seed){
+  var found=null;
+  stored.forEach(function(s){ if (s.id===seed.id) found=s; });
+  if (found){
+    found.name=seed.name; found.boss=seed.boss; found.cat=seed.cat;
+    var w=found.words||'';
+    if (w.indexOf('待补原话')>=0 || w==='有意向，还没接受。已约发资料和案例，看完再定。'){
+      found.words=seed.words; found.next=seed.next;
+    }
+  } else {
+    stored.push(seed);
+  }
+});
+return stored;
 }
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(shops));} catch(e){}}
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -261,6 +287,99 @@ document.body.appendChild(ta); ta.select();
 try { document.execCommand('copy'); done();} catch(e){ toast('复制失败，长按下面文字手动复制');}
 document.body.removeChild(ta);
 }
+};
+
+function wrapText(ctx, text, maxW){
+  var lines=[], cur='';
+  for (var i=0;i<text.length;i++){
+    var test=cur+text[i];
+    if (ctx.measureText(test).width>maxW && cur){ lines.push(cur); cur=text[i]; }
+    else cur=test;
+  }
+  if (cur) lines.push(cur);
+  return lines.length?lines:[''];
+}
+function roundRect(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+document.getElementById('imgBtn').onclick=function(){
+  if (!shops.length){ toast('还没有记录'); return; }
+  var S=2, W=750, pad=36;
+  var d=new Date(), dateStr=(d.getMonth()+1)+'月'+d.getDate()+'日';
+  var c={}; STATUSES.forEach(function(s){ c[s.k]=0; }); var wx=0;
+  shops.forEach(function(s){ if(c[s.status]!=null)c[s.status]++; if(s.wx)wx++; });
+  var meas=document.createElement('canvas').getContext('2d');
+  meas.font='26px sans-serif';
+  var rowHs=shops.map(function(s){
+    var h=58;
+    if (s.words) h+=wrapText(meas,s.words,W-pad*2-28).length*36+16;
+    if (s.next) h+=wrapText(meas,'下次：'+s.next,W-pad*2-28).length*34+10;
+    return h+22;
+  });
+  var H=150+120+rowHs.reduce(function(a,b){return a+b;},0)+70;
+  var cv=document.createElement('canvas'); cv.width=W*S; cv.height=H*S;
+  var ctx=cv.getContext('2d'); ctx.scale(S,S);
+  ctx.fillStyle='#f4f6f8'; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#ffffff'; roundRect(ctx,14,14,W-28,H-28,22); ctx.fill();
+  ctx.fillStyle='#0f766e'; roundRect(ctx,14,14,W-28,116,22); ctx.fill();
+  ctx.fillRect(14,90,W-28,40);
+  ctx.fillStyle='#ffffff'; ctx.font='bold 44px sans-serif'; ctx.fillText('跑店汇报',pad,78);
+  ctx.font='26px sans-serif'; ctx.textAlign='right'; ctx.fillText(dateStr,W-pad,78); ctx.textAlign='left';
+  var stats=[['共跑',shops.length+' 家'],['加微信',wx+' 家'],['签了',(c['签了']||0)+' 家'],['有意向',(c['有意向']||0)+' 家']];
+  var sw=(W-pad*2)/4, y=170;
+  stats.forEach(function(st,i){
+    var x=pad+sw*i;
+    ctx.fillStyle='#0f766e'; ctx.font='bold 40px sans-serif'; ctx.textAlign='center';
+    ctx.fillText(st[1],x+sw/2,y+40);
+    ctx.fillStyle='#5b6675'; ctx.font='24px sans-serif';
+    ctx.fillText(st[0],x+sw/2,y+76);
+  });
+  ctx.textAlign='left';
+  y=280;
+  shops.forEach(function(s,i){
+    ctx.fillStyle='#f7f9fa'; roundRect(ctx,pad-8,y,W-pad*2+16,rowHs[i]-12,14); ctx.fill();
+    var yy=y+40;
+    ctx.fillStyle='#1c2430'; ctx.font='bold 30px sans-serif';
+    var nameTxt=(i+1)+'. '+s.name;
+    ctx.fillText(nameTxt,pad+6,yy);
+    var nw=ctx.measureText(nameTxt).width;
+    ctx.font='bold 22px sans-serif';
+    var pw=ctx.measureText(s.status).width+26;
+    ctx.fillStyle=stColor(s.status); roundRect(ctx,pad+16+nw,yy-26,pw,34,17); ctx.fill();
+    ctx.fillStyle='#ffffff'; ctx.fillText(s.status,pad+29+nw,yy-1);
+    yy+=34;
+    ctx.fillStyle='#5b6675'; ctx.font='23px sans-serif';
+    var meta=[s.cat,s.boss?('老板：'+s.boss):'',s.wx?'微信已加':'微信未加'].filter(Boolean).join(' · ');
+    ctx.fillText(meta,pad+6,yy);
+    if (s.words){
+      ctx.font='26px sans-serif'; ctx.fillStyle='#1c2430';
+      var lines=wrapText(ctx,s.words,W-pad*2-28);
+      lines.forEach(function(ln){ yy+=36; ctx.fillText(ln,pad+6,yy); });
+      yy+=16;
+    }
+    if (s.next){
+      ctx.font='24px sans-serif'; ctx.fillStyle='#0f766e';
+      var nl=wrapText(ctx,'下次：'+s.next,W-pad*2-28);
+      nl.forEach(function(ln){ yy+=34; ctx.fillText(ln,pad+6,yy); });
+      yy+=10;
+    }
+    y+=rowHs[i];
+  });
+  ctx.fillStyle='#8a95a5'; ctx.font='22px sans-serif'; ctx.textAlign='center';
+  ctx.fillText('跑店随记 · '+dateStr,W/2,H-36);
+  var url=cv.toDataURL('image/png');
+  document.getElementById('reportImg').src=url;
+  document.getElementById('imgOverlay').style.display='block';
+  document.getElementById('saveImgBtn').onclick=function(){
+    var a=document.createElement('a'); a.href=url; a.download='跑店汇报-'+dateStr+'.png';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    toast('已保存，去微信发图片');
+  };
+};
+document.getElementById('closeImgBtn').onclick=function(){
+  document.getElementById('imgOverlay').style.display='none';
 };
 
 (function(){
