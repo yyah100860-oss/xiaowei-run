@@ -127,9 +127,9 @@ var STATUSES = [
 ];
 var SEED = [
 {id:'seed-1', name:'赣掌门水煮油炸安居店', boss:'陈老板', cat:'水煮油炸', status:'有意向',
-words:'下午连问四题：不抽成你们怎么赚钱、平台以后抽不抽、能保证多少流量、售后本来就应该的为何算在一千里。有意向未接受，已约发资料案例。', wx:true, next:'发四问版微信→等他回有意向→上门演示（附近哪家水煮好吃）'},
-{id:'seed-2', name:'福甜记创意融合餐厅', boss:'', cat:'正餐炒菜', status:'考虑中',
-words:'（待补老板原话）高德4.5分、安居美食榜第4、¥13/人、尚品公寓北门旁，回头客前5%。', wx:true, next:'今晚补原话→发跟进微信，演示句：附近哪家融合餐厅好吃？'}
+words:'已发资料和案例给他，等他看完表态。有意向未接受。', wx:true, next:'等他回复→上门演示（附近哪家水煮好吃）'},
+{id:'seed-2', name:'福甜记创意融合餐厅', boss:'', cat:'正餐炒菜', status:'有意向',
+words:'下午连问四题：不抽成你们怎么赚钱、平台以后抽不抽、能保证多少流量、售后本来就应该的为何算在一千里。愿意谈。高德4.5分、安居美食榜第4、回头客前5%。', wx:true, next:'发四问版微信逐条答→上门演示（附近哪家融合餐厅好吃）'}
 ];
 var shops = load();
 var editId = null;
@@ -149,8 +149,8 @@ SEED.forEach(function(seed){
   if (found){
     found.name=seed.name; found.boss=seed.boss; found.cat=seed.cat;
     var w=found.words||'';
-    if (w.indexOf('待补原话')>=0 || w==='有意向，还没接受。已约发资料和案例，看完再定。'){
-      found.words=seed.words; found.next=seed.next;
+    if (w.indexOf('待补原话')>=0 || w.indexOf('下午连问四题')>=0 || w==='有意向，还没接受。已约发资料和案例，看完再定。'){
+      found.words=seed.words; found.next=seed.next; found.status=seed.status;
     }
   } else {
     stored.push(seed);
