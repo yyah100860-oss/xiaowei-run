@@ -147,9 +147,11 @@ SEED.forEach(function(seed){
   var found=null;
   stored.forEach(function(s){ if (s.id===seed.id) found=s; });
   if (found){
-    found.name=seed.name; found.boss=seed.boss; found.cat=seed.cat;
+    found.name=seed.name; found.cat=seed.cat;
+    if (seed.boss) found.boss=seed.boss;
     var w=found.words||'';
-    if (w.indexOf('待补原话')>=0 || w.indexOf('下午连问四题')>=0 || w==='有意向，还没接受。已约发资料和案例，看完再定。'){
+    var stale = w.indexOf('待补原话')>=0 || w.indexOf('高德')>=0 || w.indexOf('美食榜')>=0 || w.indexOf('4.5')>=0 || w==='有意向，还没接受。已约发资料和案例，看完再定。' || w==='';
+    if (stale){
       found.words=seed.words; found.next=seed.next; found.status=seed.status;
     }
   } else {
